@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"strings"
+	"unicode"
 
 	"go/ast"
 	"go/doc"
@@ -157,4 +158,25 @@ func (r *Reflector) lookupComment(t reflect.Type, name string) string {
 	}
 
 	return r.CommentMap[n]
+}
+
+func rewriteFieldComment(comment, field, property string) string {
+	text := strings.TrimLeftFunc(comment, unicode.IsSpace)
+	word := firstCommentWord(text)
+	if word != field && (word == "A" || word == "An" || word == "The") {
+		text = strings.TrimLeftFunc(text[len(word):], unicode.IsSpace)
+		word = firstCommentWord(text)
+	}
+	if word != field {
+		return comment
+	}
+	start := len(comment) - len(text)
+	return comment[:start] + property + text[len(field):]
+}
+
+func firstCommentWord(s string) string {
+	if i := strings.IndexFunc(s, unicode.IsSpace); i >= 0 {
+		return s[:i]
+	}
+	return s
 }

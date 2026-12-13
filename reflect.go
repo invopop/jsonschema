@@ -168,6 +168,13 @@ type Reflector struct {
 	//
 	// See also: AddGoComments, LookupComment
 	CommentMap map[string]string
+
+	// RewriteCommentFieldNames replaces a leading Go field name in a field's
+	// comment with the schema property name, after tags and KeyNamer are applied.
+	// It also recognizes a name immediately after A, An, or The. The default
+	// leaves comments unchanged. Type comments and explicit descriptions are
+	// not rewritten.
+	RewriteCommentFieldNames bool
 }
 
 // Reflect reflects to Schema from a value.
@@ -528,6 +535,9 @@ func (r *Reflector) reflectStructFields(st *Schema, definitions Definitions, t r
 		property.structKeywordsFromTags(f, st, name)
 		if property.Description == "" {
 			property.Description = r.lookupComment(t, f.Name)
+			if r.RewriteCommentFieldNames && f.Name != name {
+				property.Description = rewriteFieldComment(property.Description, f.Name, name)
+			}
 		}
 		if getFieldDocString != nil {
 			property.Description = getFieldDocString(f.Name)

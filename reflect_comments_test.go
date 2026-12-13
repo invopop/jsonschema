@@ -90,3 +90,80 @@ func prepareCustomCommentReflector(t *testing.T) *Reflector {
 	require.NoError(t, err, "did not expect error while adding comments")
 	return r
 }
+
+func TestRewriteCommentFieldNames(t *testing.T) {
+	type Config struct {
+		PortNumber int    `json:"port" yaml:"socket-port"`
+		Display    string `json:"label" jsonschema_description:"Display has a manual description."`
+		HostName   string `json:"host"`
+	}
+	typ := reflect.TypeOf(Config{})
+	prefix := fullyQualifiedTypeName(typ)
+	r := &Reflector{
+		ExpandedStruct: true,
+		KeyNamer:       strings.ToUpper,
+		CommentMap: map[string]string{
+			prefix:                 "Config holds the settings.",
+			prefix + ".PortNumber": "The PortNumber identifies the socket.\nKeep PortNumber here.",
+			prefix + ".Display":    "Display has a Go comment.",
+		},
+		LookupComment: func(t reflect.Type, field string) string {
+			if t == typ && field == "HostName" {
+				return "A HostName identifies the server."
+			}
+			return ""
+		},
+	}
+
+	schema := r.Reflect(Config{})
+	untouched, ok := schema.Properties.Get("PORT")
+	require.True(t, ok)
+	require.Equal(t, r.CommentMap[prefix+".PortNumber"], untouched.Description)
+
+	r.RewriteCommentFieldNames = true
+	for _, tc := range []struct{ tag, property string }{
+		{"", "PORT"},
+		{"yaml", "SOCKET-PORT"},
+	} {
+		r.FieldNameTag = tc.tag
+		schema = r.Reflect(Config{})
+		port, ok := schema.Properties.Get(tc.property)
+		require.True(t, ok)
+		require.Equal(t, "The "+tc.property+" identifies the socket.\nKeep PortNumber here.", port.Description)
+		require.Equal(t, "Config holds the settings.", schema.Description)
+	}
+	schema = r.Reflect(Config{})
+	host, ok := schema.Properties.Get("HOSTNAME")
+	require.True(t, ok)
+	require.Equal(t, "A HOSTNAME identifies the server.", host.Description)
+	manual, ok := schema.Properties.Get("DISPLAY")
+	require.True(t, ok)
+	require.Equal(t, "Display has a manual description.", manual.Description)
+	require.Equal(t, "The PortNumber identifies the socket.\nKeep PortNumber here.", r.CommentMap[prefix+".PortNumber"])
+}
+
+func TestRewriteFieldCommentMatchesWholeWord(t *testing.T) {
+	for _, tc := range []struct{ comment, want string }{
+		{"ID", "id"},
+		{"An\tID is required.", "An\tid is required."},
+		{"The  ID is required.", "The  id is required."},
+		{"Identifier starts here.", "Identifier starts here."},
+		{"Use ID here.", "Use ID here."},
+		{"", ""},
+	} {
+		t.Run(tc.comment, func(t *testing.T) {
+			require.Equal(t, tc.want, rewriteFieldComment(tc.comment, "ID", "id"))
+		})
+	}
+}
+
+func TestRewriteExtractedGoComment(t *testing.T) {
+	r := prepareCommentReflector(t)
+	r.RewriteCommentFieldNames = true
+	schema := r.Reflect(examples.User{})
+	pet := schema.Definitions["Pet"]
+	require.NotNil(t, pet)
+	name, ok := pet.Properties.Get("name")
+	require.True(t, ok)
+	require.Equal(t, "name of the animal.", name.Description)
+}

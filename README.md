@@ -246,6 +246,12 @@ Expect the results to be similar to:
 }
 ```
 
+Set `Reflector.RewriteCommentFieldNames` to use schema property names in field
+comments. For example, `PortNumber listens for requests.` becomes
+`port listens for requests.` for a field tagged `json:"port"`. Only the
+leading word (or the word after `A`, `An`, or `The`) is replaced when it
+matches the Go field name. Type comments and explicit descriptions are unchanged.
+
 ### Custom Key Naming
 
 In some situations, the keys actually used to write files are different from Go structs'.
