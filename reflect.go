@@ -627,19 +627,21 @@ func (t *Schema) structKeywordsFromTags(f reflect.StructField, parent *Schema, p
 		}
 	}
 
-	t.typeKeywords(tags)
+	t.typeKeywords(tags, t.Items)
 	extras := splitOnUnescapedCommas(f.Tag.Get("jsonschema_extras"))
 	t.extraKeywords(extras)
 }
 
-func (t *Schema) typeKeywords(tags []string) {
+// The reflected item schema stays on the field, even when the array type
+// is one of several alternatives.
+func (t *Schema) typeKeywords(tags []string, items *Schema) {
 	switch t.Type {
 	case "string":
 		t.stringKeywords(tags)
 	case "number", "integer":
 		t.numericalKeywords(tags)
 	case "array":
-		t.arrayKeywords(tags)
+		t.arrayKeywords(tags, items)
 	case "boolean":
 		t.booleanKeywords(tags)
 	}
@@ -712,7 +714,7 @@ func (t *Schema) genericKeywords(tags []string, parent *Schema, propertyName str
 				// string, for example, does not rule out a null alternative.
 				for _, ty := range strings.Split(val, ";") {
 					sub := &Schema{Type: ty}
-					sub.typeKeywords(tags)
+					sub.typeKeywords(tags, t.Items)
 					if name == "oneof_type" {
 						t.OneOf = append(t.OneOf, sub)
 					} else {
@@ -844,7 +846,7 @@ func (t *Schema) numericalKeywords(tags []string) {
 // }
 
 // read struct tags for array type keywords
-func (t *Schema) arrayKeywords(tags []string) {
+func (t *Schema) arrayKeywords(tags []string, items *Schema) {
 	var defaultValues []any
 
 	unprocessed := make([]string, 0, len(tags))
@@ -862,12 +864,12 @@ func (t *Schema) arrayKeywords(tags []string) {
 			case "default":
 				defaultValues = append(defaultValues, val)
 			case "format":
-				if t.Items != nil {
-					t.Items.Format = val
+				if items != nil {
+					items.Format = val
 				}
 			case "pattern":
-				if t.Items != nil {
-					t.Items.Pattern = val
+				if items != nil {
+					items.Pattern = val
 				}
 			default:
 				unprocessed = append(unprocessed, tag) // left for further processing by underlying type
@@ -878,22 +880,22 @@ func (t *Schema) arrayKeywords(tags []string) {
 		t.Default = defaultValues
 	}
 
-	if t.Items == nil || len(unprocessed) == 0 {
+	if items == nil || len(unprocessed) == 0 {
 		// we don't have anything else to process
 		return
 	}
 
-	switch t.Items.Type {
+	switch items.Type {
 	case "string":
-		t.Items.stringKeywords(unprocessed)
+		items.stringKeywords(unprocessed)
 	case "number":
-		t.Items.numericalKeywords(unprocessed)
+		items.numericalKeywords(unprocessed)
 	case "integer":
-		t.Items.numericalKeywords(unprocessed)
+		items.numericalKeywords(unprocessed)
 	case "array":
 		// explicitly don't support traversal for the [][]..., as it's unclear where the array tags belong
 	case "boolean":
-		t.Items.booleanKeywords(unprocessed)
+		items.booleanKeywords(unprocessed)
 	}
 }
 

@@ -584,6 +584,21 @@ func TestFieldTypeAlternatives(t *testing.T) {
 	}`, string(data))
 }
 
+func TestSliceTypeAlternatives(t *testing.T) {
+	type Config struct {
+		Names []string `jsonschema:"oneof_type=array;null,enum=VAL1"`
+		Codes []string `jsonschema:"minLength=3,anyof_type=null;array,pattern=^A"`
+	}
+
+	props := Reflect(&Config{}).Definitions["Config"].Properties
+	data, err := json.Marshal(props)
+	require.NoError(t, err)
+	require.JSONEq(t, `{
+		"Names": {"oneOf": [{"type":"array"},{"type":"null"}],"items":{"type":"string","enum":["VAL1"]}},
+		"Codes": {"anyOf": [{"type":"null"},{"type":"array"}],"items":{"type":"string","minLength":3,"pattern":"^A"}}
+	}`, string(data))
+}
+
 func TestFieldOneOfRef(t *testing.T) {
 	type Server struct {
 		IPAddress      any   `json:"ip_address,omitempty" jsonschema:"oneof_ref=#/$defs/ipv4;#/$defs/ipv6"`
