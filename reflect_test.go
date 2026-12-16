@@ -567,6 +567,23 @@ func TestFieldNameTag(t *testing.T) {
 	compareSchemaOutput(t, "fixtures/test_config.json", &r, &Config{})
 }
 
+func TestFieldTypeAlternatives(t *testing.T) {
+	type Config struct {
+		Name  *string `jsonschema:"oneof_type=string;null,enum=VAL1,enum=VAL2"`
+		Limit *int    `jsonschema:"minimum=2,anyof_type=null;integer"`
+		Data  any     `jsonschema:"oneof_type=string;array,pattern=^ok,maxItems=1"`
+	}
+
+	props := Reflect(&Config{}).Definitions["Config"].Properties
+	data, err := json.Marshal(props)
+	require.NoError(t, err)
+	require.JSONEq(t, `{
+		"Name": {"oneOf": [{"type":"string","enum":["VAL1","VAL2"]},{"type":"null"}]},
+		"Limit": {"anyOf": [{"type":"null"},{"type":"integer","minimum":2}]},
+		"Data": {"oneOf": [{"type":"string","pattern":"^ok"},{"type":"array","maxItems":1}]}
+	}`, string(data))
+}
+
 func TestFieldOneOfRef(t *testing.T) {
 	type Server struct {
 		IPAddress      any   `json:"ip_address,omitempty" jsonschema:"oneof_ref=#/$defs/ipv4;#/$defs/ipv6"`

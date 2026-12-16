@@ -627,20 +627,22 @@ func (t *Schema) structKeywordsFromTags(f reflect.StructField, parent *Schema, p
 		}
 	}
 
+	t.typeKeywords(tags)
+	extras := splitOnUnescapedCommas(f.Tag.Get("jsonschema_extras"))
+	t.extraKeywords(extras)
+}
+
+func (t *Schema) typeKeywords(tags []string) {
 	switch t.Type {
 	case "string":
 		t.stringKeywords(tags)
-	case "number":
-		t.numericalKeywords(tags)
-	case "integer":
+	case "number", "integer":
 		t.numericalKeywords(tags)
 	case "array":
 		t.arrayKeywords(tags)
 	case "boolean":
 		t.booleanKeywords(tags)
 	}
-	extras := splitOnUnescapedCommas(f.Tag.Get("jsonschema_extras"))
-	t.extraKeywords(extras)
 }
 
 // read struct tags for generic keywords
@@ -704,16 +706,18 @@ func (t *Schema) genericKeywords(tags []string, parent *Schema, propertyName str
 						Ref: r,
 					})
 				}
-			case "oneof_type":
-				if t.OneOf == nil {
-					t.OneOf = make([]*Schema, 0, 1)
-				}
+			case "oneof_type", "anyof_type":
 				t.Type = ""
-				types := strings.Split(nameValue[1], ";")
-				for _, ty := range types {
-					t.OneOf = append(t.OneOf, &Schema{
-						Type: ty,
-					})
+				// Apply constraints to each alternative so an enum on a
+				// string, for example, does not rule out a null alternative.
+				for _, ty := range strings.Split(val, ";") {
+					sub := &Schema{Type: ty}
+					sub.typeKeywords(tags)
+					if name == "oneof_type" {
+						t.OneOf = append(t.OneOf, sub)
+					} else {
+						t.AnyOf = append(t.AnyOf, sub)
+					}
 				}
 			case "anyof_ref":
 				subSchema := t
@@ -728,17 +732,6 @@ func (t *Schema) genericKeywords(tags []string, parent *Schema, propertyName str
 				for _, r := range refs {
 					subSchema.AnyOf = append(subSchema.AnyOf, &Schema{
 						Ref: r,
-					})
-				}
-			case "anyof_type":
-				if t.AnyOf == nil {
-					t.AnyOf = make([]*Schema, 0, 1)
-				}
-				t.Type = ""
-				types := strings.Split(nameValue[1], ";")
-				for _, ty := range types {
-					t.AnyOf = append(t.AnyOf, &Schema{
-						Type: ty,
 					})
 				}
 			default:
@@ -869,9 +862,13 @@ func (t *Schema) arrayKeywords(tags []string) {
 			case "default":
 				defaultValues = append(defaultValues, val)
 			case "format":
-				t.Items.Format = val
+				if t.Items != nil {
+					t.Items.Format = val
+				}
 			case "pattern":
-				t.Items.Pattern = val
+				if t.Items != nil {
+					t.Items.Pattern = val
+				}
 			default:
 				unprocessed = append(unprocessed, tag) // left for further processing by underlying type
 			}
@@ -881,7 +878,7 @@ func (t *Schema) arrayKeywords(tags []string) {
 		t.Default = defaultValues
 	}
 
-	if len(unprocessed) == 0 {
+	if t.Items == nil || len(unprocessed) == 0 {
 		// we don't have anything else to process
 		return
 	}
