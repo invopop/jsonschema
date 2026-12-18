@@ -569,34 +569,16 @@ func TestFieldNameTag(t *testing.T) {
 
 func TestFieldTypeAlternatives(t *testing.T) {
 	type Config struct {
-		Name  *string `jsonschema:"oneof_type=string;null,enum=VAL1,enum=VAL2"`
-		Limit *int    `jsonschema:"minimum=2,anyof_type=null;integer"`
-		Data  any     `jsonschema:"oneof_type=string;array,pattern=^ok,maxItems=1"`
+		Name    *string  `jsonschema:"oneof_type=string;null,type=string,enum=VAL1,enum=VAL2,default=VAL1,example=VAL2,readOnly=true"`
+		Limit   *int     `jsonschema:"minimum=2,anyof_type=null;integer,default=3,example=4,writeOnly=true"`
+		Data    any      `jsonschema:"oneof_type=string;array,pattern=^ok,maxItems=1"`
+		Names   []string `jsonschema:"oneof_type=array;null,enum=VAL1,default=VAL1,example=VAL1"`
+		Codes   []string `jsonschema:"minLength=3,anyof_type=null;array,pattern=^A,format=email"`
+		Mixed   any      `jsonschema:"type=integer,anyof_type=string;integer,enum=5,default=5"`
+		Flag    bool     `jsonschema:"anyof_type=boolean;null,default=false,example=true"`
+		Untyped any      `jsonschema:"type=array,pattern=x,format=email"`
 	}
-
-	props := Reflect(&Config{}).Definitions["Config"].Properties
-	data, err := json.Marshal(props)
-	require.NoError(t, err)
-	require.JSONEq(t, `{
-		"Name": {"oneOf": [{"type":"string","enum":["VAL1","VAL2"]},{"type":"null"}]},
-		"Limit": {"anyOf": [{"type":"null"},{"type":"integer","minimum":2}]},
-		"Data": {"oneOf": [{"type":"string","pattern":"^ok"},{"type":"array","maxItems":1}]}
-	}`, string(data))
-}
-
-func TestSliceTypeAlternatives(t *testing.T) {
-	type Config struct {
-		Names []string `jsonschema:"oneof_type=array;null,enum=VAL1"`
-		Codes []string `jsonschema:"minLength=3,anyof_type=null;array,pattern=^A"`
-	}
-
-	props := Reflect(&Config{}).Definitions["Config"].Properties
-	data, err := json.Marshal(props)
-	require.NoError(t, err)
-	require.JSONEq(t, `{
-		"Names": {"oneOf": [{"type":"array"},{"type":"null"}],"items":{"type":"string","enum":["VAL1"]}},
-		"Codes": {"anyOf": [{"type":"null"},{"type":"array"}],"items":{"type":"string","minLength":3,"pattern":"^A"}}
-	}`, string(data))
+	compareSchemaOutput(t, "fixtures/type_alternatives.json", &Reflector{}, &Config{})
 }
 
 func TestFieldOneOfRef(t *testing.T) {

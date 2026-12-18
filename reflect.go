@@ -632,8 +632,7 @@ func (t *Schema) structKeywordsFromTags(f reflect.StructField, parent *Schema, p
 	t.extraKeywords(extras)
 }
 
-// The reflected item schema stays on the field, even when the array type
-// is one of several alternatives.
+// typeKeywords applies type-specific tags to t and array item constraints to items.
 func (t *Schema) typeKeywords(tags []string, items *Schema) {
 	switch t.Type {
 	case "string":
@@ -649,6 +648,7 @@ func (t *Schema) typeKeywords(tags []string, items *Schema) {
 
 // read struct tags for generic keywords
 func (t *Schema) genericKeywords(tags []string, parent *Schema, propertyName string) []string { //nolint:gocyclo
+	var alternatives []*Schema
 	unprocessed := make([]string, 0, len(tags))
 	for _, tag := range tags {
 		nameValue := strings.SplitN(tag, "=", 2)
@@ -709,12 +709,9 @@ func (t *Schema) genericKeywords(tags []string, parent *Schema, propertyName str
 					})
 				}
 			case "oneof_type", "anyof_type":
-				t.Type = ""
-				// Apply constraints to each alternative so an enum on a
-				// string, for example, does not rule out a null alternative.
 				for _, ty := range strings.Split(val, ";") {
 					sub := &Schema{Type: ty}
-					sub.typeKeywords(tags, t.Items)
+					alternatives = append(alternatives, sub)
 					if name == "oneof_type" {
 						t.OneOf = append(t.OneOf, sub)
 					} else {
@@ -741,7 +738,60 @@ func (t *Schema) genericKeywords(tags []string, parent *Schema, propertyName str
 			}
 		}
 	}
+	if len(alternatives) > 0 {
+		t.alternativeKeywords(unprocessed, alternatives)
+		// Even a later type tag must not exclude other alternatives.
+		t.Type = ""
+		return nil
+	}
 	return unprocessed
+}
+
+// alternativeKeywords keeps annotations on the field. Use the first non-null
+// alternative to interpret defaults and examples when several types are possible.
+func (t *Schema) alternativeKeywords(tags []string, alternatives []*Schema) {
+	var fieldType string
+	for _, sub := range alternatives {
+		if sub.Type != "null" {
+			fieldType = sub.Type
+			break
+		}
+	}
+
+	var defaults, constraints []string
+	for _, tag := range tags {
+		name, value, _ := strings.Cut(tag, "=")
+		switch name {
+		case "readOnly", "writeOnly":
+			t.stringKeywords([]string{tag})
+		case "default":
+			defaults = append(defaults, tag)
+		case "example":
+			// Parse each example as a single value of the same type as the default.
+			example := Schema{Type: fieldType}
+			example.typeKeywords([]string{"default=" + value}, nil)
+			if example.Default != nil {
+				t.Examples = append(t.Examples, example.Default)
+			}
+		default:
+			constraints = append(constraints, tag)
+		}
+	}
+	if len(defaults) > 0 {
+		field := Schema{Type: fieldType}
+		field.typeKeywords(defaults, nil)
+		t.Default = field.Default
+	}
+
+	// An enum on a string, for example, must not rule out null. The
+	// reflected item schema is shared, so apply item constraints once.
+	items := t.Items
+	for _, sub := range alternatives {
+		sub.typeKeywords(constraints, items)
+		if sub.Type == "array" {
+			items = nil
+		}
+	}
 }
 
 // read struct tags for boolean type keywords
