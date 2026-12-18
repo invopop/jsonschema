@@ -1,0 +1,156 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/invopop/jsonschema/config",
+  "$ref": "#/$defs/Config",
+  "$defs": {
+    "Config": {
+      "properties": {
+        "Name": {
+          "oneOf": [
+            {
+              "type": "string",
+              "enum": [
+                "VAL1",
+                "VAL2"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": "VAL1",
+          "readOnly": true,
+          "examples": [
+            "VAL2"
+          ]
+        },
+        "Limit": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "integer",
+              "minimum": 2
+            }
+          ],
+          "default": 3,
+          "writeOnly": true,
+          "examples": [
+            4
+          ]
+        },
+        "Data": {
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "^ok"
+            },
+            {
+              "type": "array",
+              "maxItems": 1
+            }
+          ]
+        },
+        "Names": {
+          "oneOf": [
+            {
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "items": {
+            "type": "string",
+            "enum": [
+              "VAL1"
+            ]
+          },
+          "default": [
+            "VAL1"
+          ],
+          "examples": [
+            [
+              "VAL1"
+            ]
+          ]
+        },
+        "Codes": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "array"
+            }
+          ],
+          "items": {
+            "type": "string",
+            "minLength": 3,
+            "pattern": "^A",
+            "format": "email"
+          }
+        },
+        "Mixed": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "5"
+              ]
+            },
+            {
+              "type": "integer",
+              "enum": [
+                5
+              ]
+            }
+          ],
+          "default": "5"
+        },
+        "Flag": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": false,
+          "examples": [
+            true
+          ]
+        },
+        "Untyped": {
+          "type": "array"
+        },
+        "Address": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "ipv6"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "Name",
+        "Limit",
+        "Data",
+        "Names",
+        "Codes",
+        "Mixed",
+        "Flag",
+        "Untyped",
+        "Address"
+      ]
+    }
+  }
+}

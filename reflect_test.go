@@ -567,6 +567,21 @@ func TestFieldNameTag(t *testing.T) {
 	compareSchemaOutput(t, "fixtures/test_config.json", &r, &Config{})
 }
 
+func TestFieldTypeAlternatives(t *testing.T) {
+	type Config struct {
+		Name    *string  `jsonschema:"oneof_type=string;null,type=string,enum=VAL1,enum=VAL2,default=VAL1,example=VAL2,readOnly=true"`
+		Limit   *int     `jsonschema:"minimum=2,anyof_type=null;integer,default=3,example=4,writeOnly=true"`
+		Data    any      `jsonschema:"oneof_type=string;array,pattern=^ok,maxItems=1"`
+		Names   []string `jsonschema:"oneof_type=array;null,enum=VAL1,default=VAL1,example=VAL1"`
+		Codes   []string `jsonschema:"minLength=3,anyof_type=null;array,pattern=^A,format=email"`
+		Mixed   any      `jsonschema:"type=integer,anyof_type=string;integer,enum=5,default=5"`
+		Flag    bool     `jsonschema:"anyof_type=boolean;null,default=false,example=true"`
+		Untyped any      `jsonschema:"type=array,pattern=x,format=email"`
+		Address net.IP   `jsonschema:"anyof_type=string;null,format=ipv6"`
+	}
+	compareSchemaOutput(t, "fixtures/type_alternatives.json", &Reflector{}, &Config{})
+}
+
 func TestFieldOneOfRef(t *testing.T) {
 	type Server struct {
 		IPAddress      any   `json:"ip_address,omitempty" jsonschema:"oneof_ref=#/$defs/ipv4;#/$defs/ipv6"`
