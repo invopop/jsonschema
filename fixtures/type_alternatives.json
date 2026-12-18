@@ -125,6 +125,17 @@
         },
         "Untyped": {
           "type": "array"
+        },
+        "Address": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "ipv6"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "additionalProperties": false,
@@ -137,7 +148,8 @@
         "Codes",
         "Mixed",
         "Flag",
-        "Untyped"
+        "Untyped",
+        "Address"
       ]
     }
   }

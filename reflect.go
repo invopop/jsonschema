@@ -791,6 +791,10 @@ func (t *Schema) alternativeKeywords(tags []string, alternatives []*Schema) {
 		if sub.Type == "array" {
 			items = nil
 		}
+		// A format tag replaces a reflected one, such as ipv4 for net.IP.
+		if sub.Format != "" {
+			t.Format = ""
+		}
 	}
 }
 

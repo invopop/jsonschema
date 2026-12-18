@@ -577,6 +577,7 @@ func TestFieldTypeAlternatives(t *testing.T) {
 		Mixed   any      `jsonschema:"type=integer,anyof_type=string;integer,enum=5,default=5"`
 		Flag    bool     `jsonschema:"anyof_type=boolean;null,default=false,example=true"`
 		Untyped any      `jsonschema:"type=array,pattern=x,format=email"`
+		Address net.IP   `jsonschema:"anyof_type=string;null,format=ipv6"`
 	}
 	compareSchemaOutput(t, "fixtures/type_alternatives.json", &Reflector{}, &Config{})
 }
