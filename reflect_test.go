@@ -366,6 +366,34 @@ func TestReflectFromType(t *testing.T) {
 	assert.Empty(t, s.ID)
 }
 
+func TestGenericDefinitionReference(t *testing.T) {
+	type box[T any] struct{ Value T }
+	value := box[LookupName]{}
+	name := reflect.TypeOf(value).Name()
+	require.Contains(t, name, "/")
+
+	schema := Reflect(value)
+	require.Contains(t, schema.Definitions, name)
+	ref, err := url.Parse(schema.Ref)
+	require.NoError(t, err)
+	assert.Equal(t, "/$defs/"+strings.ReplaceAll(name, "/", "~1"), ref.Fragment)
+}
+
+func TestCustomDefinitionReference(t *testing.T) {
+	const name = "a~1/b #100%"
+	r := Reflector{Namer: func(typ reflect.Type) string {
+		if typ == reflect.TypeFor[LookupName]() {
+			return name
+		}
+		return ""
+	}}
+	schema := r.Reflect(LookupUser{})
+	require.Contains(t, schema.Definitions, name)
+	prop, ok := schema.Definitions["LookupUser"].Properties.Get("name")
+	require.True(t, ok)
+	assert.Equal(t, "#/$defs/a~01~1b%20%23100%25", prop.Ref)
+}
+
 func TestSchemaGeneration(t *testing.T) {
 	tests := []struct {
 		typ       any

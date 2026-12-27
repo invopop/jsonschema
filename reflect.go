@@ -594,7 +594,7 @@ func (r *Reflector) refDefinition(definitions Definitions, t reflect.Type) *Sche
 		return nil
 	}
 	return &Schema{
-		Ref: "#/$defs/" + name,
+		Ref: EmptyID.Def(name).String(),
 	}
 }
 
