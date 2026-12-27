@@ -33,6 +33,38 @@ func TestCommentsSchemaGeneration(t *testing.T) {
 	}
 }
 
+func TestAddGoCommentsWrappedFieldDescription(t *testing.T) {
+	type Item struct{ Note string }
+	t.Chdir(t.TempDir())
+
+	description := func(comment string, opts ...CommentOption) string {
+		t.Helper()
+		src := `package sample
+
+type Item struct {
+	// ` + strings.ReplaceAll(comment, "\n", "\n\t// ") + `
+	Note string
+}
+`
+		require.NoError(t, os.WriteFile("item.go", []byte(src), 0o600))
+		r := &Reflector{DoNotReference: true}
+		require.NoError(t, r.AddGoComments(reflect.TypeOf(Item{}).PkgPath(), ".", opts...))
+		field, ok := r.Reflect(Item{}).Properties.Get("Note")
+		require.True(t, ok)
+		return field.Description
+	}
+
+	const blocks = "\n\nExamples:\n- first\n- second\n\n    foo()\n    bar()"
+	const wrapped = "A note that wraps\nacross lines. Keep this sentence too." + blocks
+	require.Equal(t, "A note that wraps across lines. Keep this sentence too."+blocks, description(wrapped))
+	require.Equal(t, wrapped, description(wrapped, WithFullComment()))
+
+	for _, fence := range []string{"```", "~~~"} {
+		code := fence + "text\n\nfirst\nsecond\n\n" + fence
+		require.Equal(t, code, description(code))
+	}
+}
+
 func prepareCommentReflector(t *testing.T, opts ...CommentOption) *Reflector {
 	t.Helper()
 	r := new(Reflector)

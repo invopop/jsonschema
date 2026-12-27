@@ -6,6 +6,7 @@ import (
 	gopath "path"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"strings"
 
 	"go/ast"
@@ -41,9 +42,9 @@ func WithFullComment() CommentOption {
 // parameter, the URL used to import that package, is thus required to be able to match
 // reflected types.
 //
-// When parsing type comments, by default we use the `go/doc`'s Synopsis method to extract
-// the first phrase only. Field comments, which tend to be much shorter, will include everything.
-// This behavior can be changed by using the `WithFullComment` option.
+// By default, type descriptions use the first sentence and field descriptions
+// keep all sentences, joining wrapped prose within each paragraph.
+// WithFullComment preserves the full text and its line breaks.
 func (r *Reflector) AddGoComments(base, path string, opts ...CommentOption) error {
 	if r.CommentMap == nil {
 		r.CommentMap = make(map[string]string)
@@ -126,6 +127,9 @@ func collectFileComments(docPkg *doc.Package, f *ast.File, pkg string, commentMa
 			if typ == "" || txt == "" {
 				return true
 			}
+			if !opts.fullObjectText {
+				txt = unwrapFieldComment(txt)
+			}
 			for _, n := range x.Names {
 				if ast.IsExported(n.String()) {
 					k := fmt.Sprintf("%s.%s.%s", pkg, typ, n)
@@ -138,6 +142,24 @@ func collectFileComments(docPkg *doc.Package, f *ast.File, pkg string, commentMa
 		}
 		return true
 	})
+}
+
+var structuredCommentLine = regexp.MustCompile(`(?m)^([ \t#>|]|([-+*•]|[0-9]+[.)])[ \t])`)
+
+func unwrapFieldComment(text string) string {
+	text = strings.TrimSuffix(text, "\n")
+	// Fenced examples can span multiple paragraphs.
+	if !strings.Contains(text, "\n") || strings.Contains(text, "```") || strings.Contains(text, "~~~") {
+		return text
+	}
+	paragraphs := strings.Split(text, "\n\n")
+	for i, paragraph := range paragraphs {
+		// Preserve line breaks in lists, code examples and other formatted blocks.
+		if !structuredCommentLine.MatchString(paragraph) {
+			paragraphs[i] = strings.ReplaceAll(paragraph, "\n", " ")
+		}
+	}
+	return strings.Join(paragraphs, "\n\n")
 }
 
 func (r *Reflector) lookupComment(t reflect.Type, name string) string {
