@@ -45,8 +45,11 @@ func (id ID) Anchor(name string) ID {
 
 // Def adds or replaces a definition identifier.
 func (id ID) Def(name string) ID {
-	b := id.Base()
-	return ID(b.String() + "#/$defs/" + name)
+	// Encode the name as one JSON Pointer token before escaping the URI fragment.
+	name = strings.ReplaceAll(name, "~", "~0")
+	name = strings.ReplaceAll(name, "/", "~1")
+	fragment := url.URL{Fragment: "/$defs/" + name}
+	return id.Anchor(fragment.EscapedFragment())
 }
 
 // Add appends the provided path to the id, and removes any

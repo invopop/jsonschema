@@ -24,6 +24,9 @@ func TestID(t *testing.T) {
 
 	id = id.Def("Name")
 	assert.EqualValues(t, base+"/user#/$defs/Name", id)
+
+	id = id.Def("a~1/b #100%")
+	assert.EqualValues(t, base+"/user#/$defs/a~01~1b%20%23100%25", id)
 }
 
 func TestIDValidation(t *testing.T) {
